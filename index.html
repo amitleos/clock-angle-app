@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clock Angle Calculator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 30px;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+
+        /* Clock */
+        .clock-wrapper {
+            position: relative;
+            width: 300px;
+            height: 300px;
+        }
+
+        canvas {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* Input */
+        .input-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .time-input {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .time-input input {
+            width: 70px;
+            padding: 12px;
+            font-size: 1.4rem;
+            text-align: center;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 12px;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .time-input input:focus {
+            border-color: #00d2ff;
+        }
+
+        .time-input span {
+            font-size: 2rem;
+            font-weight: bold;
+            color: rgba(255,255,255,0.5);
+        }
+
+        .btn {
+            padding: 12px 28px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 210, 255, 0.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.15);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Result */
+        .result {
+            text-align: center;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .angle-display {
+            font-size: 3.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .angle-label {
+            font-size: 1rem;
+            color: rgba(255,255,255,0.5);
+            margin-top: 4px;
+        }
+
+        /* History */
+        .history {
+            margin-top: 10px;
+            width: 100%;
+            max-width: 360px;
+        }
+
+        .history h3 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 10px;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 14px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .history-item:hover {
+            background: rgba(255,255,255,0.12);
+        }
+
+        .history-item .time {
+            color: rgba(255,255,255,0.7);
+        }
+
+        .history-item .angle {
+            color: #00d2ff;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Clock Angle Calculator</h1>
+
+        <div class="clock-wrapper">
+            <canvas id="clock" width="600" height="600"></canvas>
+        </div>
+
+        <div class="input-section">
+            <div class="time-input">
+                <input type="number" id="hours" min="0" max="23" placeholder="HH" value="3">
+                <span>:</span>
+                <input type="number" id="minutes" min="0" max="59" placeholder="MM" value="00">
+            </div>
+            <button class="btn btn-primary" onclick="calculate()">Calculate</button>
+            <button class="btn btn-secondary" onclick="useCurrentTime()">Now</button>
+        </div>
+
+        <div class="result">
+            <div class="angle-display" id="angleValue">90°</div>
+            <div class="angle-label">angle between hands</div>
+        </div>
+
+        <div class="history" id="historySection" style="display:none;">
+            <h3>History</h3>
+            <div class="history-list" id="historyList"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('clock');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+        const CX = W / 2;
+        const CY = H / 2;
+        const R = 260;
+
+        let history = [];
+
+        function calcAngle(h, m) {
+            const minuteAngle = m * 6;
+            const hourAngle = (h % 12) * 30 + m * 0.5;
+            const diff = Math.abs(hourAngle - minuteAngle);
+            return Math.min(diff, 360 - diff);
+        }
+
+        function degToRad(deg) {
+            return (deg - 90) * Math.PI / 180;
+        }
+
+        function drawClock(h, m, angle) {
+            ctx.clearRect(0, 0, W, H);
+
+            // Clock face
+            ctx.beginPath();
+            ctx.arc(CX, CY, R, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.05)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Hour markers
+            for (let i = 0; i < 12; i++) {
+                const a = degToRad(i * 30);
+                const isMajor = true;
+                const innerR = R - 25;
+                const outerR = R - 8;
+                ctx.beginPath();
+                ctx.moveTo(CX + innerR * Math.cos(a), CY + innerR * Math.sin(a));
+                ctx.lineTo(CX + outerR * Math.cos(a), CY + outerR * Math.sin(a));
+                ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            // Minute markers
+            for (let i = 0; i < 60; i++) {
+                if (i % 5 === 0) continue;
+                const a = degToRad(i * 6);
+                const innerR = R - 15;
+                const outerR = R - 8;
+                ctx.beginPath();
+                ctx.moveTo(CX + innerR * Math.cos(a), CY + innerR * Math.sin(a));
+                ctx.lineTo(CX + outerR * Math.cos(a), CY + outerR * Math.sin(a));
+                ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // Hour numbers
+            ctx.font = '28px Segoe UI';
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (let i = 1; i <= 12; i++) {
+                const a = degToRad(i * 30);
+                const numR = R - 50;
+                ctx.fillText(i, CX + numR * Math.cos(a), CY + numR * Math.sin(a));
+            }
+
+            // Angle arc
+            const hourDeg = (h % 12) * 30 + m * 0.5;
+            const minDeg = m * 6;
+            const startDeg = Math.min(hourDeg, minDeg);
+            const endDeg = Math.max(hourDeg, minDeg);
+            const diff = endDeg - startDeg;
+
+            let arcStart, arcEnd;
+            if (diff <= 180) {
+                arcStart = degToRad(startDeg);
+                arcEnd = degToRad(endDeg);
+            } else {
+                arcStart = degToRad(endDeg);
+                arcEnd = degToRad(startDeg) + Math.PI * 2;
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(CX, CY);
+            ctx.arc(CX, CY, 90, arcStart, arcEnd);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(0, 210, 255, 0.12)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(CX, CY, 90, arcStart, arcEnd);
+            ctx.strokeStyle = 'rgba(0, 210, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Hour hand
+            const hourA = degToRad(hourDeg);
+            const hourLen = R * 0.55;
+            ctx.beginPath();
+            ctx.moveTo(CX, CY);
+            ctx.lineTo(CX + hourLen * Math.cos(hourA), CY + hourLen * Math.sin(hourA));
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Minute hand
+            const minA = degToRad(minDeg);
+            const minLen = R * 0.78;
+            ctx.beginPath();
+            ctx.moveTo(CX, CY);
+            ctx.lineTo(CX + minLen * Math.cos(minA), CY + minLen * Math.sin(minA));
+            ctx.strokeStyle = '#00d2ff';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Center dot
+            ctx.beginPath();
+            ctx.arc(CX, CY, 8, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+        }
+
+        function calculate() {
+            const hInput = document.getElementById('hours');
+            const mInput = document.getElementById('minutes');
+            let h = parseInt(hInput.value) || 0;
+            let m = parseInt(mInput.value) || 0;
+
+            h = Math.max(0, Math.min(23, h));
+            m = Math.max(0, Math.min(59, m));
+            hInput.value = h;
+            mInput.value = String(m).padStart(2, '0');
+
+            const angle = calcAngle(h, m);
+            document.getElementById('angleValue').textContent = angle + '°';
+
+            drawClock(h, m, angle);
+
+            // Add to history
+            const timeStr = `${h}:${String(m).padStart(2, '0')}`;
+            history.unshift({ time: timeStr, angle: angle });
+            if (history.length > 10) history.pop();
+            renderHistory();
+        }
+
+        function useCurrentTime() {
+            const now = new Date();
+            document.getElementById('hours').value = now.getHours();
+            document.getElementById('minutes').value = String(now.getMinutes()).padStart(2, '0');
+            calculate();
+        }
+
+        function renderHistory() {
+            const section = document.getElementById('historySection');
+            const list = document.getElementById('historyList');
+            if (history.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+            section.style.display = 'block';
+            list.innerHTML = history.map(item =>
+                `<div class="history-item" onclick="loadFromHistory('${item.time}')">
+                    <span class="time">${item.time}</span>
+                    <span class="angle">${item.angle}°</span>
+                </div>`
+            ).join('');
+        }
+
+        function loadFromHistory(time) {
+            const [h, m] = time.split(':');
+            document.getElementById('hours').value = parseInt(h);
+            document.getElementById('minutes').value = m;
+            calculate();
+        }
+
+        // Handle Enter key
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter') calculate();
+            });
+        });
+
+        // Initial draw
+        calculate();
+    </script>
+</body>
+</html>
